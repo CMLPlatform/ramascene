@@ -485,6 +485,14 @@ def get_numpy_objects(year, object_name, mmap=False):
     return np.load(path, mmap_mode="r" if mmap else None)
 
 
+def get_optional_numpy_object(year, object_name):
+    """Like get_numpy_objects, but None when the file does not exist (datasets converted before BL and x)."""
+    try:
+        return get_numpy_objects(year, object_name)
+    except FileNotFoundError:
+        return None
+
+
 def get_leaf_product_names():
     """Names of the leaf products in calculation order.
 

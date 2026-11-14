@@ -79,12 +79,15 @@ def execute_calc(job_name, job_id, ready_query_selection, query_selection):
                 model = Modelling(ready_query_selection, Y_data, query_selection["load_A"],
                                   query_selection["year"], query_selection["model_details"])
                 Y, L = model.apply_model()
+                BL = None
             else:
                 Y = querymanagement.get_numpy_objects(query_selection["year"], "Y")
                 L = querymanagement.get_numpy_objects(query_selection["year"], "L", mmap=True)
+                # baseline: B @ L is precomputed, so the map and ranking do not read L
+                BL = querymanagement.get_optional_numpy_object(query_selection["year"], "BL")
             # instantiate Analyze class
             p2 = Analyze(product_calc_indices, country_calc_indices, indicator_calc_indices, query_selection, idx_units,
-                         job_name, job_id, s_country_idx, Y, B, L)
+                         job_name, job_id, s_country_idx, Y, B, L, BL_data=BL)
             # invoke method for route 2 calculations
             json_data = p2.route_two()
             # Change task status to completed
@@ -101,12 +104,15 @@ def execute_calc(job_name, job_id, ready_query_selection, query_selection):
                 model = Modelling(ready_query_selection, Y_data, query_selection["load_A"],
                                   query_selection["year"], query_selection["model_details"])
                 Y, L = model.apply_model()
+                X = None
             else:
                 Y = querymanagement.get_numpy_objects(query_selection["year"], "Y")
                 L = querymanagement.get_numpy_objects(query_selection["year"], "L", mmap=True)
+                # baseline: the total output is precomputed, so the hotspots do not read L
+                X = querymanagement.get_optional_numpy_object(query_selection["year"], "x")
             # instantiate Analyze class
             p3 = Analyze(product_calc_indices, country_calc_indices, indicator_calc_indices, query_selection, idx_units,
-                         job_name, job_id, s_country_idx, Y, B, L)
+                         job_name, job_id, s_country_idx, Y, B, L, X_data=X)
             # invoke method for route 3 calculations
             json_data = p3.route_three()
             # Change task status to completed
@@ -145,12 +151,15 @@ def execute_calc(job_name, job_id, ready_query_selection, query_selection):
                 model = Modelling(ready_query_selection, Y_data, query_selection["load_A"],
                                   query_selection["year"], query_selection["model_details"])
                 Y, L = model.apply_model()
+                X = None
             else:
                 Y = querymanagement.get_numpy_objects(query_selection["year"], "Y")
                 L = querymanagement.get_numpy_objects(query_selection["year"], "L", mmap=True)
+                # baseline: the total output is precomputed, so the hotspots do not read L
+                X = querymanagement.get_optional_numpy_object(query_selection["year"], "x")
             # instantiate Analyze class
             p4 = Analyze(product_calc_indices, country_calc_indices, indicator_calc_indices, query_selection, idx_units,
-                         job_name, job_id, s_country_idx, Y, B, L)
+                         job_name, job_id, s_country_idx, Y, B, L, X_data=X)
             # invoke method for route 4 calculations
             json_data = p4.route_four()
             # Change task status to completed

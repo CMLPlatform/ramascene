@@ -16,7 +16,7 @@ class Analyze:
     """
 
     def __init__(self, product_calc_indices, country_calc_indices, indicator_calc_indices, querySelection, idx_units,
-                 job_name, job_id, s_country_idx, Y_data, B_data, L_data):
+                 job_name, job_id, s_country_idx, Y_data, B_data, L_data, BL_data=None, X_data=None):
         self.product_calc_indices = product_calc_indices
         self.country_calc_indices = country_calc_indices
         self.indicator_calc_indices = indicator_calc_indices
@@ -28,6 +28,18 @@ class Analyze:
         self.Y_data = Y_data
         self.B_data = B_data
         self.L_data = L_data
+        # Baseline only: B @ L (indicators x products) and the total output L @ y. With these the routes that
+        # need nothing else do not read L. They must be None for scenarios, where L and Y have been changed.
+        self.BL_data = BL_data
+        self.X_data = X_data
+
+    def _total_output(self, y, full_c_product_idx):
+        """x = L @ y. When every product of every country is consumed (routes three and four) and the baseline
+        total output is available, that is the precomputed vector."""
+        everything = dimensions.n_products() * dimensions.n_countries()
+        if self.X_data is not None and len(full_c_product_idx) == everything:
+            return np.asarray(self.X_data, dtype=float).reshape(-1, 1)
+        return self.L_data @ y
 
     def route_one(self):
         """Perform calculations according to route one.
@@ -158,18 +170,22 @@ class Analyze:
         mask[full_c_product_idx, :] = True
         Y[~mask] = 0
 
-        # Calculate total output needed to satisfy the
-        # selected final demand of countries
-        X = L @ Y
+        if self.BL_data is not None and len(full_p_product_idx) == self.BL_data.shape[1]:
+            # Baseline: every producing product is included, so the footprint is (B @ L) @ Y and L is not read
+            m = np.dot(np.asarray(self.BL_data)[self.indicator_calc_indices, :], Y)
+        else:
+            # Calculate total output needed to satisfy the
+            # selected final demand of countries
+            X = L @ Y
 
-        # Select those sectors, regions from B and X
-        # that are of interest of the user - single selection
-        X = X[full_p_product_idx, :]
-        b = B[self.indicator_calc_indices, :]
-        b = b[:, full_p_product_idx]
+            # Select those sectors, regions from B and X
+            # that are of interest of the user - single selection
+            X = X[full_p_product_idx, :]
+            b = B[self.indicator_calc_indices, :]
+            b = b[:, full_p_product_idx]
 
-        # calculate final result
-        m = np.dot(b, X)
+            # calculate final result
+            m = np.dot(b, X)
 
         # Return dictionary with results. Multiple values, one value
         # for each selected country where consumption takes place
@@ -228,7 +244,7 @@ class Analyze:
 
         # Calculate total output needed to satisfy the
         # selected final demand of countries
-        x = L @ y
+        x = self._total_output(y, full_c_product_idx)
 
         # Calculate extensions for each selected product
         # Non selected products are simply skipped. M
@@ -303,7 +319,7 @@ class Analyze:
 
         # Calculate total output needed to satisfy
         # selected final demand of countries
-        x = L @ y
+        x = self._total_output(y, full_c_product_idx)
 
         # Calculate extensions for each selected product
         # Non selected products are simply skipped. M

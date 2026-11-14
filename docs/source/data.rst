@@ -49,6 +49,17 @@ each year:
 ``A``
     The technical coefficients. Only scenarios that change the technology of a sector read it.
 
+``BL``
+    B times L: the impact of one unit of final demand, per indicator. The footprint maps, rankings and trends of
+    the baseline use only this matrix, so they do not read L.
+
+``x``
+    The total output that the final demand of all regions needs. The baseline hotspots by region and by sector use
+    it.
+
+L is stored column by column. A selection of a few sectors then reads a few megabytes of the file and not all
+of it. Scenarios still use L, through the update described in :doc:`calculations`.
+
 The matrices are not in the repository. :doc:`python-ini` describes where the application reads them.
 
 Classifications
@@ -74,6 +85,10 @@ output equals intermediate use plus final demand, L reproduces the output, and t
 add up to the direct totals. The checks are stored in ``validation.json`` per year. The script also writes
 ``dataset_v5.json`` with the years, the now-cast years, the indicator recipes and the indicators that are missing in
 a year. ``scripts/build_hierarchies.py`` writes the classification files in ``python_ini/data/`` from it.
+
+Years converted before ``BL`` and ``x`` were added are brought up to date with
+``python3 scripts/upgrade_dataset.py <dataset folder>``. The script adds the two files and stores L column by
+column. It checks the result and skips years that are done. A year takes about half a minute.
 
 Stressors recorded for an industry without output cannot be turned into a coefficient. They are not part of any
 footprint. For greenhouse gases this is below 0.001 % of the total.

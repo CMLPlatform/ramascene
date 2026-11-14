@@ -12,7 +12,10 @@ Years that are already converted are skipped (use --force to redo them).
 
 Per year it writes <output>/<year>/
     A_v5.npy   technical coefficients, 7987 x 7987   (Z divided by industry output; empty industries give 0)
-    L_v5.npy   Leontief inverse (I - A)^-1, 7987 x 7987
+    L_v5.npy   Leontief inverse (I - A)^-1, 7987 x 7987, stored column by column (Fortran order)
+    BL_v5.npy  B @ L, n_indicators x 7987: footprint per unit of final demand. Baseline footprint maps need
+               only this (no read of L)
+    x_v5.npy   total output L @ (final demand of all regions), 7987. Baseline hotspots are B times this
     B_v5.npy   stressor intensities per unit of output, n_indicators x 7987 (see exiobase_spec.indicator_table)
     Y_v5.npy   final demand, 7987 x 49: the seven categories of a region summed (households, NPISH,
                government, fixed capital, inventories, valuables, exports as in EXIOBASE)
@@ -221,10 +224,13 @@ def convert_year(year, zip_path, out_root, force, labels, table):
 
     # ---- write (to temporary names, then rename, so a stopped run leaves nothing half written)
     log(f"{year}: writing")
-    for name, arr in (("A", A), ("L", L), ("B", B), ("Y", y49), ("Y7", y7)):
+    BL = B @ L          # footprint intensities per unit of final demand, n_indicators x 7987
+    for name, arr in (("A", A), ("L", L), ("B", B), ("BL", BL), ("x", x_check), ("Y", y49), ("Y7", y7)):
         tmp = out / f"{name}_{V}.npy.part"
         with open(tmp, "wb") as fh:
-            np.save(fh, np.ascontiguousarray(arr))
+            # L is stored column by column: the jobs read the columns of a few products, which is then a
+            # few megabytes instead of the whole 510 MB file
+            np.save(fh, np.asfortranarray(arr) if name == "L" else np.ascontiguousarray(arr))
         os.replace(tmp, out / f"{name}_{V}.npy")
     validation["seconds"] = round(time.time() - t0, 1)
     validation["source"] = Path(zip_path).name
