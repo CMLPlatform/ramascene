@@ -10,6 +10,22 @@ Demo version: http://cml.liacs.nl:8080/ramascene/
 ---
 http://rama-scene.readthedocs.io/en/latest/
 
+# Running with Docker Compose
+---
+`docker compose up -d` builds and starts the stack. It reads `.env` and the EXIOBASE-Rama-Scene datasets from `../datasets`, mounted read-only.
+
+Only nginx is published, on `127.0.0.1:${RAMASCENE_PORT}`. Put a reverse proxy or tunnel in front of it. RabbitMQ, Redis and Daphne are reachable only from the other containers.
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `RAMASCENE_PORT` | `8081` | host port for nginx, loopback only |
+| `RAMASCENE_WEB_MEMORY` | `1g` | memory limit of the Daphne web service |
+| `RAMASCENE_WORKER_MEMORY` | `6g` | memory limit of each Celery worker (the load test in the docs peaked at 6.44 GB for both workers together) |
+| `RAMASCENE_WORKER_CPUS` | `2` | CPU limit of each Celery worker |
+| `RAMASCENE_BLAS_THREADS` | `2` | `OPENBLAS_NUM_THREADS` and `OMP_NUM_THREADS` of each worker |
+
+For the RabbitMQ management UI, add a temporary `127.0.0.1:15672:15672` port to `message_broker`.
+
 # Getting started
 ---
 ### Retrieve the raw datasets
