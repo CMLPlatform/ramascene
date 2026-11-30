@@ -30,4 +30,5 @@ RUN useradd --system --uid 10001 ramascene && mkdir /srv/data && chown ramascene
     && chmod +x /entrypoint.sh
 USER ramascene
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["gunicorn", "ramasceneMasterProject.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60"]
+# gunicorn reads the number of workers from WEB_CONCURRENCY (docker-compose.yml sets it)
+CMD ["gunicorn", "ramasceneMasterProject.wsgi:application", "--bind", "0.0.0.0:8000", "--timeout", "60"]

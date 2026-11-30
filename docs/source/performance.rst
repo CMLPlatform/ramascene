@@ -14,8 +14,10 @@ Worker settings
 * ``--max-tasks-per-child 1``: a worker process ends after one task. This returns its memory to the system.
 * ``--concurrency 1`` for each worker: one task at a time. Users wait in a first-in, first-out queue.
 * One worker for the ``calc_default`` queue and one worker for the ``modelling`` queue.
-* ``OPENBLAS_NUM_THREADS``: limits the cores that numpy uses. Use a low value for default calculations and a
-  higher value for scenarios.
+* ``OPENBLAS_NUM_THREADS`` and ``OMP_NUM_THREADS`` (default 2): limit the cores that numpy uses in each worker.
+  ``WORKER_CPUS`` (default 2) caps the CPU of each worker container. Raise them together on a host with cores to
+  spare.
+* ``CALC_MEM_LIMIT`` (default 6 GB): a memory cap for the ``worker-calc`` container.
 * ``MODELLING_MEM_LIMIT`` (default 6 GB): a memory cap for the ``modelling`` container in ``docker-compose.yml``.
   A scenario that needs a full inversion uses about 2.3 GB on top of the memory-mapped matrices.
 * ``RAMASCENE_MAX_ACTIVE_JOBS`` (default 50): the API returns HTTP 429 above this number of active jobs.
