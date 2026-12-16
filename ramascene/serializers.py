@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from ramascene import dataset
-from ramascene.models import Country, Indicator, ModellingProduct, Product
+from ramascene.models import Country, Indicator, Job, ModellingProduct, Product
 
 # the four view combinations the analysis routes understand (see tasks.execute_calc)
 VALID_VIEWS = {
@@ -91,3 +91,43 @@ class JobRequestSerializer(serializers.Serializer):
         if attrs["action"] == "model" and not attrs.get("model_details"):
             raise serializers.ValidationError({"model_details": "at least one intervention is required for action 'model'"})
         return attrs
+
+
+class JobSerializer(serializers.ModelSerializer):
+    job_id = serializers.IntegerField(source="id", read_only=True)
+
+    class Meta:
+        model = Job
+        fields = ("job_id", "name", "status", "created", "completed", "result")
+        read_only_fields = fields
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = ("id", "name", "code", "global_id", "parent_id", "local_id", "level", "identifier",
+                  "leaf_children_global", "leaf_children_local")
+        read_only_fields = ("id",)
+
+
+class CountrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Country
+        fields = ("id", "name", "code", "global_id", "parent_id", "local_id", "level", "identifier",
+                  "leaf_children_global", "leaf_children_local")
+        read_only_fields = ("id",)
+
+
+class IndicatorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Indicator
+        fields = ("id", "name", "unit", "global_id", "parent_id", "local_id", "level")
+        read_only_fields = ("id",)
+
+
+class ModellingProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ModellingProduct
+        fields = ("id", "name", "code", "global_id", "parent_id", "local_id", "level", "identifier",
+                  "leaf_children_global", "leaf_children_local")
+        read_only_fields = ("id",)

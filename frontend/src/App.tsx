@@ -21,6 +21,8 @@ import {
 import { buildStacks } from './stacks';
 import { trendYears } from './trend';
 import About from './About';
+import Landing from './Landing';
+import { pageFromHash, type Page } from './pages';
 import PanelToggle from './PanelToggle';
 import { loadPanels, savePanels, type PanelState } from './panels';
 
@@ -156,7 +158,7 @@ export default function App() {
   const [showAllRows, setShowAllRows] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [consent, setConsent] = useState<Consent | null>(() => loadConsent());
-  const [page, setPage] = useState<'analysis' | 'about'>(() => (window.location.hash === '#about' ? 'about' : 'analysis'));
+  const [page, setPage] = useState<Page>(() => pageFromHash(window.location.hash));
   const nextId = useRef(1);
   const controllers = useRef(new Map<number, AbortController>());
   const runs = useRef(new Map<number, RunRecord>());
@@ -164,7 +166,10 @@ export default function App() {
   useEffect(() => savePanels(open), [open]);
 
   useEffect(() => {
-    const onHash = () => setPage(window.location.hash === '#about' ? 'about' : 'analysis');
+    const onHash = () => {
+      setPage(pageFromHash(window.location.hash));
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -581,17 +586,20 @@ export default function App() {
   return (
     <Shell>
       <header className="topbar">
-        <span className="brand"><span className="brand-mark" aria-hidden="true" />RaMa-Scene</span>
+        <a className="brand brand-link" href="#home" aria-label="RaMa-Scene home"><span className="brand-mark" aria-hidden="true" />RaMa-Scene</a>
         <div className="spacer" />
         <nav className="nav" aria-label="Main">
+          <a href="#home" aria-current={page === 'home' ? 'page' : undefined}>Home</a>
           <a href="#analysis" aria-current={page === 'analysis' ? 'page' : undefined}>Analysis</a>
           <a href="#about" aria-current={page === 'about' ? 'page' : undefined}>About</a>
           <a href="https://rama-scene.readthedocs.io/en/latest/" target="_blank" rel="noopener noreferrer">Docs</a>
         </nav>
         <span className="pill">EXIOBASE 3.11.2 · dataset v5</span>
-        <button className="ghost" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>Help</button>
+        {page === 'analysis' && (
+          <button className="ghost" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>Help</button>
+        )}
       </header>
-      {helpOpen && (
+      {page === 'analysis' && helpOpen && (
         <section className="help" aria-label="Help">
           <p><strong>Choose</strong> a sector, a country, an indicator and a year, then press Run analysis.</p>
           <p><strong>Scenario modelling</strong> (left): add interventions, tick Apply, and run. Results then show the scenario with the change against the baseline.</p>
@@ -599,8 +607,9 @@ export default function App() {
         </section>
       )}
 
+      {page === 'home' && <Landing />}
       {page === 'about' && <About />}
-      <div className="layout" hidden={page === 'about'}>
+      <div className="layout" hidden={page !== 'analysis'}>
         <aside className={`side${open.left ? '' : ' collapsed'}`} id="scenario">
           <PanelToggle side="left" open={open.left} label="Scenario modelling" controls="scenario-body"
             onToggle={() => setOpen((p) => ({ ...p, left: !p.left }))} />

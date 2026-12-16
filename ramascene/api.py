@@ -3,23 +3,46 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
+from rest_framework.authentication import BasicAuthentication, SessionAuthentication
+from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.viewsets import ModelViewSet
 
 from ramascene import dataset, services
 from ramascene.models import Country, Indicator, Job, ModellingProduct, Product
 from ramascene.nuts2 import load_nuts2
-from ramascene.serializers import JobRequestSerializer
+from ramascene.serializers import (
+    CountrySerializer,
+    IndicatorSerializer,
+    JobRequestSerializer,
+    JobSerializer,
+    ModellingProductSerializer,
+    ProductSerializer,
+)
 
 # default cap on jobs that are queued or running at the same time (one class of 20-50 students)
 DEFAULT_MAX_ACTIVE_JOBS = 50
 
 
-class JobListView(APIView):
-    """Start a calculation job."""
+class StaffWritablePermission(BasePermission):
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS or bool(request.user and request.user.is_staff)
 
-    authentication_classes = []
-    permission_classes = []
+
+class JobListView(APIView):
+    """Create a calculation job or list jobs for staff."""
+
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+    @extend_schema(responses=JobSerializer(many=True))
+    def get(self, request):
+        return Response(JobSerializer(Job.objects.all(), many=True).data)
 
     @extend_schema(
         request=JobRequestSerializer,
@@ -51,35 +74,67 @@ class JobListView(APIView):
 
 
 class JobDetailView(APIView):
-    """Status of a job, with the result once it is completed."""
+    """Read a job, or delete a completed/failed job as staff."""
 
-    authentication_classes = []
-    permission_classes = []
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+    permission_classes = [StaffWritablePermission]
 
     @extend_schema(
         responses={
-            200: inline_serializer("JobStatus", {
-                "job_id": serializers.IntegerField(),
-                "name": serializers.CharField(),
-                "status": serializers.CharField(),
-                "created": serializers.DateTimeField(),
-                "result": serializers.JSONField(required=False),
-            }),
+            200: JobSerializer,
             404: OpenApiResponse(description="No job with this id."),
         },
     )
     def get(self, request, job_id):
         job = get_object_or_404(Job, pk=job_id)
-        body = {
-            "job_id": job.id,
-            "name": job.name,
-            "status": job.status,
-            "created": job.created,
-        }
-        if job.status == "completed":
-            body["result"] = job.result
+        body = JobSerializer(job).data
+        if job.status != "completed":
+            body.pop("result")
         return Response(body)
 
+    @extend_schema(
+        responses={
+            204: OpenApiResponse(description="The terminal job was deleted."),
+            403: OpenApiResponse(description="Staff authentication is required."),
+            404: OpenApiResponse(description="No job with this id."),
+            409: OpenApiResponse(description="An active job cannot be deleted."),
+        },
+    )
+    def delete(self, request, job_id):
+        job = get_object_or_404(Job, pk=job_id)
+        if job.status not in {"completed", "failed"}:
+            return Response({"detail": "An active job cannot be deleted."},
+                            status=status.HTTP_409_CONFLICT)
+        job.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProductViewSet(ModelViewSet):
+    queryset = Product.objects.all().order_by("id")
+    serializer_class = ProductSerializer
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+    permission_classes = [StaffWritablePermission]
+
+
+class CountryViewSet(ModelViewSet):
+    queryset = Country.objects.all().order_by("id")
+    serializer_class = CountrySerializer
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+    permission_classes = [StaffWritablePermission]
+
+
+class IndicatorViewSet(ModelViewSet):
+    queryset = Indicator.objects.all().order_by("id")
+    serializer_class = IndicatorSerializer
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+    permission_classes = [StaffWritablePermission]
+
+
+class ModellingProductViewSet(ModelViewSet):
+    queryset = ModellingProduct.objects.all().order_by("id")
+    serializer_class = ModellingProductSerializer
+    authentication_classes = [BasicAuthentication, SessionAuthentication]
+    permission_classes = [StaffWritablePermission]
 
 
 class CatalogView(APIView):

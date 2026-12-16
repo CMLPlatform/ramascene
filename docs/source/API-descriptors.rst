@@ -2,7 +2,10 @@
 API descriptors
 ###############
 
-The frontend uses a JSON API over HTTP. All endpoints are under ``/api/``. No login is needed.
+The frontend uses a JSON API over HTTP. All endpoints are under ``/api/``. The calculation
+submission and read endpoints are public. Catalog management and job administration require
+an authenticated staff user (Django session or HTTP Basic authentication; use HTTPS with Basic
+authentication).
 A live description (OpenAPI) is available from the running server:
 
 * ``/api/docs/``: interactive Swagger page.
@@ -37,10 +40,25 @@ Returns the items that a user can select.
 ``consumers`` lists the things that can consume a product in a scenario: the final consumption node
 (``final: true``) and the sectors. ``nuts2`` lists the regions per country for the CircuMAT regional view.
 
-POST /api/jobs/
+Catalog management
+==================
+
+The following resources have list, detail, create, update and delete endpoints. GET requests are
+public; POST, PUT, PATCH and DELETE require an authenticated staff user.
+
+* ``/api/catalog/products/`` and ``/api/catalog/products/<id>/``
+* ``/api/catalog/countries/`` and ``/api/catalog/countries/<id>/``
+* ``/api/catalog/indicators/`` and ``/api/catalog/indicators/<id>/``
+* ``/api/catalog/modelling-products/`` and ``/api/catalog/modelling-products/<id>/``
+
+Create and update requests use the resource's fields as JSON. The ``id`` field is assigned by the
+server. The aggregate ``GET /api/catalog/`` response remains read-only and unchanged.
+
+GET, POST /api/jobs/
 ===============
 
-Starts a calculation. The body has an ``action`` and a ``querySelection``.
+GET lists jobs and is staff-only. POST starts a calculation and remains public for the frontend.
+The request body has an ``action`` and a ``querySelection``.
 
 .. code-block:: json
 
@@ -130,7 +148,11 @@ Responses
 GET /api/jobs/<id>/
 ===================
 
-Returns the status of a job. The ``result`` key is present only when the status is ``completed``.
+Returns the status of a job. This endpoint remains public for frontend polling. The ``result`` key
+is present only when the status is ``completed``. Jobs are immutable because their status and
+results are managed by the calculation worker. An authenticated staff user may delete a job with
+``DELETE /api/jobs/<id>/`` only after it has completed or failed; deleting an active job returns
+HTTP 409.
 
 .. code-block:: json
 
