@@ -110,12 +110,6 @@ npm run build
 
 Afterwards, repopulate the database with `python manage.py populateHierarchies` if a test has changed it.
 
-## Deployment
-
-`docker-compose.yml` defines the reverse proxy, the web app, the calculation and modelling workers, RabbitMQ,
-and Redis. Deployment is planned to change: the web app will run under gunicorn and Redis will be removed,
-since the app no longer uses Channels. Deployments are approved by the project owner before they go live.
-
 ## Licence and contributions
 
 RaMa-Scene is released under the GNU General Public License v3.0. Contributions are welcome through pull
@@ -125,10 +119,14 @@ requests on the repository.
 
 The stack in `docker-compose.yml` has five containers: `web` (nginx, serves the built frontend and proxies
 `/api/`), `api` (gunicorn), two Celery workers (`calc_default` and `modelling` queues) and RabbitMQ. Only `web`
-publishes a port (8080); put TLS in front of it.
+publishes a port, on `127.0.0.1:${RAMASCENE_PORT}` (default 8081); put TLS in front of it with a reverse proxy or
+a tunnel. Deployments are approved by the project owner before they go live.
 
 1. Copy `.env.example` to `.env` and fill it in. `DATASETS_DIR` is the folder on the server with the dataset
    (mounted read-only into the containers).
+   The resource settings have low defaults, so the stack can share a host with other services:
+   `WEB_CONCURRENCY` (gunicorn workers, 2), `API_MEM_LIMIT` (2g), `CALC_MEM_LIMIT` and `MODELLING_MEM_LIMIT`
+   (6g each), `WORKER_CPUS` (2 per worker) and `OPENBLAS_NUM_THREADS` / `OMP_NUM_THREADS` (2 per worker).
 2. `docker compose up -d --build`. The `api` container applies migrations and loads the hierarchies at start.
 3. The precalculated landing analysis is `frontend/public/precalculated.json`; regenerate it with
    `python scripts/make_precalculated.py` whenever the dataset changes.

@@ -1,10 +1,15 @@
 # Production stack. Copy .env.example to .env and fill it in first.
-# Only the web container publishes a port; put TLS (reverse proxy or the host's nginx) in front of it.
+# Only the web container publishes a port, on 127.0.0.1; put TLS (reverse proxy, the host's nginx or a tunnel) in front of it.
 services:
   web:
     build: {context: ., target: frontend}
-    ports: ["8080:80"]
+    ports: ["127.0.0.1:${RAMASCENE_PORT:-8081}:80"]
     depends_on: [api]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
 
   api:
@@ -14,10 +19,14 @@ services:
       RUN_MIGRATIONS: "1"
       DATABASES_DEFAULT_NAME: /srv/data/db.sqlite3
       DATASETS_DIR: /datasets
+      # gunicorn worker processes
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    mem_limit: ${API_MEM_LIMIT:-2g}
     volumes:
       - data:/srv/data
       - ${DATASETS_DIR}:/datasets:ro
-    depends_on: [broker]
+    depends_on:
+      broker: {condition: service_healthy}
     restart: unless-stopped
 
   worker-calc:
@@ -26,11 +35,17 @@ services:
     environment:
       DATABASES_DEFAULT_NAME: /srv/data/db.sqlite3
       DATASETS_DIR: /datasets
+      OPENBLAS_NUM_THREADS: ${OPENBLAS_NUM_THREADS:-2}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-2}
     command: celery -A ramasceneMasterProject worker -l info --concurrency 1 --max-tasks-per-child 1 --queues calc_default -n calc@%h
+    mem_limit: ${CALC_MEM_LIMIT:-6g}
+    cpus: ${WORKER_CPUS:-2}
     volumes:
       - data:/srv/data
       - ${DATASETS_DIR}:/datasets:ro
-    depends_on: [broker, api]
+    depends_on:
+      broker: {condition: service_healthy}
+      api: {condition: service_started}
     restart: unless-stopped
 
   worker-modelling:
@@ -39,13 +54,18 @@ services:
     environment:
       DATABASES_DEFAULT_NAME: /srv/data/db.sqlite3
       DATASETS_DIR: /datasets
+      OPENBLAS_NUM_THREADS: ${OPENBLAS_NUM_THREADS:-2}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-2}
     command: celery -A ramasceneMasterProject worker -l info --concurrency 1 --max-tasks-per-child 1 --queues modelling -n modelling@%h
     # a scenario that needs a full inversion takes about 2.3 GB on top of the mapped matrices; cap it so it cannot starve the server
     mem_limit: ${MODELLING_MEM_LIMIT:-6g}
+    cpus: ${WORKER_CPUS:-2}
     volumes:
       - data:/srv/data
       - ${DATASETS_DIR}:/datasets:ro
-    depends_on: [broker, api]
+    depends_on:
+      broker: {condition: service_healthy}
+      api: {condition: service_started}
     restart: unless-stopped
 
   broker:
@@ -55,6 +75,12 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
     volumes: [broker:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
 
 volumes:
