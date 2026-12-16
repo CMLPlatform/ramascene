@@ -35,7 +35,7 @@ class CatalogCrudApiTests(TestCase):
             with self.subTest(resource=resource):
                 collection_url = f"/api/catalog/{resource}/"
                 create_response = self.public_client.post(collection_url, body, format="json")
-                self.assertEqual(create_response.status_code, 403)
+                self.assertEqual(create_response.status_code, 401)
                 self.assertEqual(self.public_client.get(collection_url).status_code, 200)
 
                 create_response = self.staff_client.post(collection_url, body, format="json")
@@ -55,7 +55,7 @@ class JobCrudApiTests(TestCase):
 
     def test_job_listing_is_staff_only(self):
         Job.objects.create(name="test job", status="completed")
-        self.assertEqual(self.public_client.get("/api/jobs/").status_code, 403)
+        self.assertEqual(self.public_client.get("/api/jobs/").status_code, 401)
         response = self.staff_client.get("/api/jobs/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()), 1)
